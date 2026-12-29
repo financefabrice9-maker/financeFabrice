@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="ClairBudget">
+  <rect width="192" height="192" rx="44" fill="#0F5C45"/>
+  <rect x="28" y="34" width="136" height="124" rx="24" fill="#FFFFFF" fill-opacity="0.12"/>
+  <rect x="46" y="106" width="22" height="34" rx="8" fill="#D6F0E5"/>
+  <rect x="85" y="82" width="22" height="58" rx="8" fill="#4ADBA3"/>
+  <rect x="124" y="56" width="22" height="84" rx="8" fill="#FFFFFF"/>
+  <circle cx="135" cy="44" r="7" fill="#D4B483"/>
+</svg>

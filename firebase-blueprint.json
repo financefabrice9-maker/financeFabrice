@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Préférences financières, devise active, option thème sombre et configuration API Python.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase Auth du propriétaire." },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["XOF", "EUR", "USD", "XAF", "GBP", "CHF", "CAD", "MAD", "NGN", "GHS"],
+          "description": "Code devise ISO 4217 choisi (XOF par défaut)."
+        },
+        "monthlyBudgetTarget": { "type": "number", "description": "Objectif budgétaire mensuel global." },
+        "darkModeEnabled": { "type": "boolean", "description": "Mode sombre optionnel (false par défaut)." },
+        "pythonApiBaseUrl": { "type": "string", "description": "URL HTTPS optionnelle de l'API Python FastAPI." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "currencyCode", "monthlyBudgetTarget", "createdAt", "updatedAt"]
+    },
+    "CustomCategory": {
+      "title": "CustomCategory",
+      "description": "Catégorie personnalisée créée par l'utilisateur pour ses revenus ou dépenses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase Auth du propriétaire." },
+        "name": { "type": "string", "description": "Nom affiché (1 à 36 caractères)." },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"], "description": "Type associé." },
+        "colorHex": { "type": "string", "description": "Couleur hexadécimale #RRGGBB." },
+        "iconKey": {
+          "type": "string",
+          "enum": ["TAG", "PETS", "FLIGHT", "SCHOOL", "FITNESS", "COFFEE", "SUBS", "GIFT", "TOOLS"],
+          "description": "Identifiant d'icône."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "name", "type", "colorHex", "iconKey", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Opération financière personnelle avec mémorisation de la devise d'ajout.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase Auth du propriétaire." },
+        "title": { "type": "string", "description": "Libellé de l'opération (1 à 80 caractères)." },
+        "amount": { "type": "number", "description": "Montant converti dans la devise active lors de la saisie." },
+        "originalAmount": { "type": "number", "description": "Montant exact saisi dans la devise d'origine." },
+        "originalCurrency": {
+          "type": "string",
+          "enum": ["XOF", "EUR", "USD", "XAF", "GBP", "CHF", "CAD", "MAD", "NGN", "GHS"],
+          "description": "Devise choisie lors de l'enregistrement de l'opération."
+        },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE"], "description": "Nature du flux financier." },
+        "category": { "type": "string", "description": "Code de catégorie intégrée ou nom de catégorie personnalisée (1 à 40 car.)." },
+        "note": { "type": "string", "description": "Note optionnelle (0 à 240 caractères)." },
+        "occurredAt": { "type": "string", "description": "Date comptable au format ISO yyyy-MM-dd." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "amount", "type", "category", "occurredAt", "createdAt", "updatedAt"]
+    },
+    "BudgetGoal": {
+      "title": "BudgetGoal",
+      "description": "Plafond mensuel par catégorie de dépenses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase Auth du propriétaire." },
+        "category": { "type": "string", "description": "Catégorie de dépense plafonnée." },
+        "monthlyLimit": { "type": "number", "description": "Limite mensuelle strictement positive." },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["XOF", "EUR", "USD", "XAF", "GBP", "CHF", "CAD", "MAD", "NGN", "GHS"],
+          "description": "Devise dans laquelle le plafond a été défini."
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "category", "monthlyLimit", "createdAt", "updatedAt"]
+    },
+    "FinancialPlan": {
+      "title": "FinancialPlan",
+      "description": "Plan financier (journalier, hebdomadaire, mensuel ou annuel) avec plafond de dépenses et contrôle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase Auth du propriétaire." },
+        "title": { "type": "string", "description": "Nom du plan (1 à 60 caractères)." },
+        "period": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "ANNUAL"], "description": "Horizon du plan." },
+        "spendingLimit": { "type": "number", "description": "Plafond de dépenses strictement positif." },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["XOF", "EUR", "USD", "XAF", "GBP", "CHF", "CAD", "MAD", "NGN", "GHS"],
+          "description": "Devise dans laquelle le plafond a été défini."
+        },
+        "strictControl": { "type": "boolean", "description": "Active la confirmation de blocage si le plafond est dépassé." },
+        "isActive": { "type": "boolean", "description": "Indique si le plan est actuellement appliqué." },
+        "note": { "type": "string", "description": "Consigne ou note optionnelle (0 à 200 caractères)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "period", "spendingLimit", "currencyCode", "strictControl", "isActive", "createdAt", "updatedAt"]
+    },
+    "PlanAction": {
+      "title": "PlanAction",
+      "description": "Action exigée ou objectif (épargne, cotisation, exigence, remboursement, investissement) rattaché à un horizon.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID Firebase Auth du propriétaire." },
+        "title": { "type": "string", "description": "Libellé de l'action (1 à 80 caractères)." },
+        "actionType": {
+          "type": "string",
+          "enum": ["SAVINGS", "CONTRIBUTION", "REQUIREMENT", "REPAYMENT", "INVESTMENT"],
+          "description": "Nature de l'action exigée."
+        },
+        "period": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "ANNUAL"], "description": "Périodicité de l'action." },
+        "targetAmount": { "type": "number", "description": "Montant cible (>= 0)." },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["XOF", "EUR", "USD", "XAF", "GBP", "CHF", "CAD", "MAD", "NGN", "GHS"],
+          "description": "Devise du montant cible."
+        },
+        "isRequired": { "type": "boolean", "description": "Vrai si l'action est obligatoire/exigée." },
+        "isCompleted": { "type": "boolean", "description": "Vrai si marquée accomplie." },
+        "lastCompletedPeriodKey": { "type": "string", "description": "Clé de la période validée (ex. 2026-12, 2026-W52)." },
+        "note": { "type": "string", "description": "Note optionnelle (0 à 200 caractères)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "actionType", "period", "targetAmount", "currencyCode", "isRequired", "isCompleted", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Paramètres financiers privés de l'utilisateur authentifié."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CustomCategory" },
+      "description": "Catégories personnalisées créées par l'utilisateur."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Transactions privées de l'utilisateur authentifié."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetGoal" },
+      "description": "Objectifs budgétaires mensuels privés par catégorie."
+    },
+    "/users/{userId}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/FinancialPlan" },
+      "description": "Plans financiers et plafonds de dépenses de l'utilisateur."
+    },
+    "/users/{userId}/planActions/{actionId}": {
+      "schema": { "$ref": "#/entities/PlanAction" },
+      "description": "Actions exigées (épargne, cotisation, exigence...) par période."
+    }
+  }
+}

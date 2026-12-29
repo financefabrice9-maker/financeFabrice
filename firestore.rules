@@ -1,0 +1,277 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Zero-Trust Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidCurrency(code) {
+      return code is string && code in ['XOF', 'EUR', 'USD', 'XAF', 'GBP', 'CHF', 'CAD', 'MAD', 'NGN', 'GHS'];
+    }
+
+    function isValidTransactionType(txType) {
+      return txType is string && txType in ['INCOME', 'EXPENSE'];
+    }
+
+    function isValidCategoryLabel(category) {
+      return category is string && category.size() >= 1 && category.size() <= 40;
+    }
+
+    function isValidExpenseCategory(category) {
+      return category is string && category in [
+        'HOUSING', 'FOOD', 'TRANSPORT', 'HEALTH',
+        'LEISURE', 'UTILITIES', 'SHOPPING', 'SAVINGS', 'OTHER'
+      ];
+    }
+
+    function isValidIconKey(iconKey) {
+      return iconKey is string && iconKey in [
+        'TAG', 'PETS', 'FLIGHT', 'SCHOOL', 'FITNESS', 'COFFEE', 'SUBS', 'GIFT', 'TOOLS'
+      ];
+    }
+
+    function isValidPlanPeriod(period) {
+      return period is string && period in ['DAILY', 'WEEKLY', 'MONTHLY', 'ANNUAL'];
+    }
+
+    function isValidPlanActionType(actionType) {
+      return actionType is string && actionType in [
+        'SAVINGS', 'CONTRIBUTION', 'REQUIREMENT', 'REPAYMENT', 'INVESTMENT'
+      ];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidCurrency(data.currencyCode) &&
+             data.monthlyBudgetTarget is number &&
+             data.monthlyBudgetTarget >= 0 &&
+             data.monthlyBudgetTarget <= 10000000000 &&
+             (!('darkModeEnabled' in data) || data.darkModeEnabled is bool) &&
+             (!('pythonApiBaseUrl' in data) || (data.pythonApiBaseUrl is string && data.pythonApiBaseUrl.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomCategory(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 36 &&
+             isValidTransactionType(data.type) &&
+             data.colorHex is string &&
+             data.colorHex.size() == 7 &&
+             data.colorHex.matches('^#[0-9A-Fa-f]{6}$') &&
+             isValidIconKey(data.iconKey) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             data.amount is number &&
+             data.amount > 0 &&
+             data.amount <= 10000000000 &&
+             (!('originalAmount' in data) || (data.originalAmount is number && data.originalAmount > 0 && data.originalAmount <= 10000000000)) &&
+             (!('originalCurrency' in data) || isValidCurrency(data.originalCurrency)) &&
+             isValidTransactionType(data.type) &&
+             isValidCategoryLabel(data.category) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 240)) &&
+             data.occurredAt is string &&
+             data.occurredAt.size() == 10 &&
+             data.occurredAt.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBudgetGoal(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             isValidExpenseCategory(data.category) &&
+             data.monthlyLimit is number &&
+             data.monthlyLimit > 0 &&
+             data.monthlyLimit <= 10000000000 &&
+             (!('currencyCode' in data) || isValidCurrency(data.currencyCode)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFinancialPlan(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 60 &&
+             isValidPlanPeriod(data.period) &&
+             data.spendingLimit is number &&
+             data.spendingLimit > 0 &&
+             data.spendingLimit <= 10000000000 &&
+             isValidCurrency(data.currencyCode) &&
+             data.strictControl is bool &&
+             data.isActive is bool &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlanAction(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             isValidPlanActionType(data.actionType) &&
+             isValidPlanPeriod(data.period) &&
+             data.targetAmount is number &&
+             data.targetAmount >= 0 &&
+             data.targetAmount <= 10000000000 &&
+             isValidCurrency(data.currencyCode) &&
+             data.isRequired is bool &&
+             data.isCompleted is bool &&
+             (!('lastCompletedPeriodKey' in data) || (data.lastCompletedPeriodKey is string && data.lastCompletedPeriodKey.size() <= 20)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Collections ---
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(settingsId) &&
+                         incoming().keys().hasAll(['userId', 'currencyCode', 'monthlyBudgetTarget', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'currencyCode', 'monthlyBudgetTarget', 'darkModeEnabled', 'pythonApiBaseUrl', 'createdAt', 'updatedAt']) &&
+                         isValidUserSettings(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(settingsId) &&
+                         isValidUserSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['currencyCode', 'monthlyBudgetTarget', 'darkModeEnabled', 'pythonApiBaseUrl', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(settingsId);
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'type', 'colorHex', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'type', 'colorHex', 'iconKey', 'createdAt', 'updatedAt']) &&
+                         isValidCustomCategory(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(categoryId) &&
+                         isValidCustomCategory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'colorHex', 'iconKey', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'amount', 'type', 'category', 'occurredAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'amount', 'originalAmount', 'originalCurrency', 'type', 'category', 'note', 'occurredAt', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(transactionId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'originalAmount', 'originalCurrency', 'type', 'category', 'note', 'occurredAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isOwner(userId) && isValidId(budgetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(budgetId) &&
+                         incoming().keys().hasAll(['userId', 'category', 'monthlyLimit', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'monthlyLimit', 'currencyCode', 'createdAt', 'updatedAt']) &&
+                         isValidBudgetGoal(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(budgetId) &&
+                         isValidBudgetGoal(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['monthlyLimit', 'currencyCode', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(budgetId);
+      }
+
+      match /plans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'period', 'spendingLimit', 'currencyCode', 'strictControl', 'isActive', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'period', 'spendingLimit', 'currencyCode', 'strictControl', 'isActive', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidFinancialPlan(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidFinancialPlan(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'period', 'spendingLimit', 'currencyCode', 'strictControl', 'isActive', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /planActions/{actionId} {
+        allow get: if isOwner(userId) && isValidId(actionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(actionId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'actionType', 'period', 'targetAmount', 'currencyCode', 'isRequired', 'isCompleted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'actionType', 'period', 'targetAmount', 'currencyCode', 'isRequired', 'isCompleted', 'lastCompletedPeriodKey', 'note', 'createdAt', 'updatedAt']) &&
+                         isValidPlanAction(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(actionId) &&
+                         isValidPlanAction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'actionType', 'period', 'targetAmount', 'currencyCode', 'isRequired', 'isCompleted', 'lastCompletedPeriodKey', 'note', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(actionId);
+      }
+    }
+  }
+}

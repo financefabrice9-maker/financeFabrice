@@ -1,0 +1,6 @@
+{
+  "name": "ClairBudget",
+  "description": "Gestion de finances personnelles avec graphiques clairs et analyse des tendances via API Python, prête pour Google Play.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
